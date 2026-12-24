@@ -2457,7 +2457,8 @@ rmw_count_publishers(
 
   return node->context->impl->graph_query(
     {rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
-        node->context->impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Publisher, topic_name)})->
+        node->context->impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Publisher,
+        topic_name)})->
          count_publishers(topic_name, count);
 }
 
@@ -2490,7 +2491,8 @@ rmw_count_subscribers(
 
   return node->context->impl->graph_query(
     {rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
-        node->context->impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Subscription, topic_name)})->
+        node->context->impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Subscription,
+        topic_name)})->
          count_subscriptions(topic_name, count);
 }
 
@@ -2523,7 +2525,8 @@ rmw_count_clients(
 
   return node->context->impl->graph_query(
     {rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
-        node->context->impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Client, service_name)})->
+        node->context->impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Client,
+        service_name)})->
          count_clients(service_name, count);
 }
 
@@ -2556,7 +2559,8 @@ rmw_count_services(
 
   return node->context->impl->graph_query(
     {rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
-        node->context->impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Service, service_name)})->
+        node->context->impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Service,
+        service_name)})->
          count_services(service_name, count);
 }
 

@@ -555,9 +555,9 @@ private:
     rmw_zenoh_cpp::initialize_buffer_backends(*buffer_backend_context_);
   }
 
-  // A client-mode session to the router for graph queries and interest subscribers. In peer mode,
-  // zenoh's one-shot liveliness queries routed through the router can finish before the tokens it
-  // relays from other peers arrive, so answers come back incomplete; a client asks the router alone.
+  // A client-mode session to the router for graph queries. In peer mode, zenoh's one-shot
+  // liveliness queries routed through the router can finish before the tokens it relays from other
+  // peers arrive, so answers come back incomplete; a client asks the router alone.
   std::shared_ptr<zenoh::Session> open_graph_session()
   {
     zenoh::ZResult result;
@@ -597,8 +597,11 @@ private:
         session_, graph_session_ ? graph_session_ : session_, graph_cache_, domain_id_,
         [weak_data]() {
           auto data = weak_data.lock();
-          if (data != nullptr && data->graph_guard_condition_ != nullptr) {
-            static_cast<void>(rmw_trigger_guard_condition(data->graph_guard_condition_.get()));
+          if (data != nullptr && data->graph_guard_condition_ != nullptr &&
+          RMW_RET_OK != rmw_trigger_guard_condition(data->graph_guard_condition_.get()))
+          {
+            RMW_ZENOH_LOG_WARN_NAMED(
+              "rmw_zenoh_cpp", "[local_graph] Unable to trigger graph guard condition.");
           }
         });
       return;

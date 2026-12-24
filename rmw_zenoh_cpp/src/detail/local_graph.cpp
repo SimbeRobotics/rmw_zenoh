@@ -14,13 +14,14 @@
 
 #include "local_graph.hpp"
 
+#include <sys/stat.h>
+#include <unistd.h>
+
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <string>
-#include <sys/stat.h>
-#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -72,6 +73,18 @@ int64_t stats_interval_s()
       return env == nullptr ? int64_t{0} : static_cast<int64_t>(std::strtoll(env, nullptr, 10));
     }();
   return interval;
+}
+
+// True when a liveliness key (@ros2_lv/<domain>/<zid>/...) was declared by the session with zid.
+bool is_from_zid(const std::string & key, const std::string & zid)
+{
+  const std::size_t domain_end = key.find('/', key.find('/') + 1);
+  if (domain_end == std::string::npos) {
+    return false;
+  }
+  return key.compare(domain_end + 1, zid.size(),
+        zid) == 0 && key.size() > domain_end + 1 + zid.size() &&
+         key[domain_end + 1 + zid.size()] == '/';
 }
 }  // namespace
 
@@ -159,7 +172,9 @@ void LocalGraph::fetch_into_graph(const std::string & interest_key)
 {
   count("fetch " + interest_key);
   const std::string zid_str = zid_.to_string();
-  for (const std::string & key : liveliness_keys(*query_session_, interest_key, query_timeout_ms())) {
+  for (const std::string & key : liveliness_keys(*query_session_, interest_key,
+      query_timeout_ms()))
+  {
     auto entity = liveliness::Entity::make(key);
     if (entity == nullptr || entity->zid() == zid_str) {
       continue;
@@ -398,6 +413,9 @@ void LocalGraph::on_mirror_sample(const std::string & keyexpr, const zenoh::Samp
 std::shared_ptr<GraphCache> LocalGraph::query(const std::vector<std::string> & keyexprs) const
 {
   auto result = std::make_shared<GraphCache>(zid_);
+  // Our own entities come from local_keyexprs_ only: the router may still hold a token we
+  // already undeclared.
+  const std::string own_zid = zid_.to_string();
   std::unordered_set<std::string> seen;
   for (const std::string & keyexpr : keyexprs) {
     std::vector<std::string> keys;
@@ -408,7 +426,7 @@ std::shared_ptr<GraphCache> LocalGraph::query(const std::vector<std::string> & k
       keys = liveliness_keys(*query_session_, keyexpr, query_timeout_ms());
     }
     for (std::string & key : keys) {
-      if (seen.insert(key).second) {
+      if (!is_from_zid(key, own_zid) && seen.insert(key).second) {
         result->parse_put(key, false);
       }
     }

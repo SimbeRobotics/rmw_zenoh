@@ -19,6 +19,9 @@ Unset (the default), behavior is unchanged.
 
 ## Tests
 
+`test_rmw_zenoh_cpp/test/test_local_graph.cpp` (gtest, runs with `colcon test`) starts its own router and covers graph
+queries against another session, match counts, service availability, polled counts and own-entity counts.
+
 `local_graph_tests.py` starts its own router on 7447 and helper processes (`gl_peer.py`), and checks pub/sub, matched
 events, latched topics, services appearing late, actions, parameters, graph queries and node info against peers, query
 latency, churn memory, router restart, a 100-node graph, history completeness and hot-key mirroring.

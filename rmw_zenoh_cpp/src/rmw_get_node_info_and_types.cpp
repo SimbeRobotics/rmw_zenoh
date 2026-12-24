@@ -47,7 +47,8 @@ rmw_get_subscriber_names_and_types_by_node(
   RMW_CHECK_ARGUMENT_FOR_NULL(context_impl, RMW_RET_INVALID_ARGUMENT);
   return context_impl->graph_query(
     rmw_zenoh_cpp::liveliness::node_query_keyexprs(
-      context_impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Subscription, node_namespace,
+      context_impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Subscription,
+      node_namespace,
       node_name))->get_entity_names_and_types_by_node(
     rmw_zenoh_cpp::liveliness::EntityType::Subscription,
     allocator,

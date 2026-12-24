@@ -190,7 +190,8 @@ std::shared_ptr<ServiceData> ServiceData::make(
     return nullptr;
   }
 
-  service_data->local_graph_ = static_cast<rmw_context_impl_s *>(node->context->impl)->local_graph();
+  service_data->local_graph_ =
+    static_cast<rmw_context_impl_s *>(node->context->impl)->local_graph();
   if (service_data->local_graph_ != nullptr) {
     service_data->local_graph_->track(*service_data->entity_);
   }
