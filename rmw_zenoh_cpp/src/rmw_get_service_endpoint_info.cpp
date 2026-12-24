@@ -47,7 +47,10 @@ rmw_get_clients_info_by_service(
   if (RMW_RET_OK != rmw_service_endpoint_info_array_check_zero(clients_info)) {
     return RMW_RET_INVALID_ARGUMENT;
   }
-  return context_impl->graph_cache()->get_entities_info_by_service(
+  return context_impl->graph_query(
+    {rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
+        context_impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Client,
+        service_name == nullptr ? "" : service_name)})->get_entities_info_by_service(
     rmw_zenoh_cpp::liveliness::EntityType::Client,
     allocator,
     service_name,
@@ -78,7 +81,10 @@ rmw_get_servers_info_by_service(
   if (RMW_RET_OK != rmw_service_endpoint_info_array_check_zero(servers_info)) {
     return RMW_RET_INVALID_ARGUMENT;
   }
-  return context_impl->graph_cache()->get_entities_info_by_service(
+  return context_impl->graph_query(
+    {rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
+        context_impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Service,
+        service_name == nullptr ? "" : service_name)})->get_entities_info_by_service(
     rmw_zenoh_cpp::liveliness::EntityType::Service,
     allocator,
     service_name,

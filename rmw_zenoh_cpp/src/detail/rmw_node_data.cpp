@@ -20,6 +20,7 @@
 #include <string>
 #include <utility>
 
+#include "local_graph.hpp"
 #include "logging_macros.hpp"
 #include "message_type_support.hpp"
 
@@ -37,7 +38,8 @@ std::shared_ptr<NodeData> NodeData::make(
   std::size_t domain_id,
   const std::string & namespace_,
   const std::string & node_name,
-  const std::string & enclave)
+  const std::string & enclave,
+  std::shared_ptr<LocalGraph> local_graph)
 {
   // Create the entity.
   auto entity = rmw_zenoh_cpp::liveliness::Entity::make(
@@ -73,13 +75,18 @@ std::shared_ptr<NodeData> NodeData::make(
     return nullptr;
   }
 
-  return std::shared_ptr<NodeData>(
+  auto node_data = std::shared_ptr<NodeData>(
     new NodeData{
       node,
       id,
       std::move(entity),
       std::move(token)
     });
+  node_data->local_graph_ = std::move(local_graph);
+  if (node_data->local_graph_ != nullptr) {
+    node_data->local_graph_->track(*node_data->entity_);
+  }
+  return node_data;
 }
 
 ///=============================================================================
@@ -470,6 +477,9 @@ rmw_ret_t NodeData::shutdown()
 
   // Unregister this node from the ROS graph.
   zenoh::ZResult result;
+  if (local_graph_ != nullptr) {
+    local_graph_->untrack(*entity_);
+  }
   std::move(token_).value().undeclare(&result);
   if (result != Z_OK) {
     RMW_ZENOH_LOG_ERROR_NAMED(

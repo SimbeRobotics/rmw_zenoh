@@ -19,11 +19,13 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <zenoh.hxx>
 
 #include "buffer_backend_context.hpp"
 #include "graph_cache.hpp"
+#include "local_graph.hpp"
 #include "rmw_node_data.hpp"
 #include "zenoh_utils.hpp"
 
@@ -72,6 +74,15 @@ public:
 
   /// Return a shared_ptr to the GraphCache stored in this context.
   std::shared_ptr<rmw_zenoh_cpp::GraphCache> graph_cache();
+
+  /// The LocalGraph when RMW_ZENOH_GRAPH=local, otherwise nullptr.
+  std::shared_ptr<rmw_zenoh_cpp::LocalGraph> local_graph();
+
+  /// A graph holding at least every token matching keyexprs: the full GraphCache by default, a
+  /// fresh router query with RMW_ZENOH_GRAPH=local.
+  std::shared_ptr<rmw_zenoh_cpp::GraphCache> graph_query(const std::vector<std::string> & keyexprs);
+
+  std::size_t domain_id() const;
 
   /// Return a shared_ptr to the Serialization buffer pool stored in this context.
   std::shared_ptr<rmw_zenoh_cpp::BufferPool> serialization_buffer_pool();

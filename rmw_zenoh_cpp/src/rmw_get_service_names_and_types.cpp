@@ -50,7 +50,12 @@ rmw_get_service_names_and_types(
   if (RMW_RET_OK != ret) {
     return ret;
   }
-  return context_impl->graph_cache()->get_service_names_and_types(
+  return context_impl->graph_query(
+    {rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
+        context_impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Service),
+      rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
+        context_impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Client)})->
+         get_service_names_and_types(
     allocator, service_names_and_types);
 }
 }  // extern "C"

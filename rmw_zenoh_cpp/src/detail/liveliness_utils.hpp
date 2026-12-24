@@ -25,6 +25,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <vector>
 
 #include <zenoh.hxx>
 
@@ -199,6 +200,30 @@ private:
   std::string liveliness_keyexpr_;
   std::array<uint8_t, RMW_GID_STORAGE_SIZE> gid_{};
 };
+
+///=============================================================================
+/// Key expression matching the liveliness tokens of one entity type, optionally narrowed to one
+/// topic/service name and/or one node. Empty strings match anything.
+std::string graph_query_keyexpr(
+  std::size_t domain_id,
+  EntityType type,
+  const std::string & topic_name = "",
+  const std::string & node_namespace = "",
+  const std::string & node_name = "");
+
+///=============================================================================
+/// Key expressions for the entities of one type on one node, plus that node's own token so that a
+/// node without such entities is still found. Null names match anything.
+std::vector<std::string> node_query_keyexprs(
+  std::size_t domain_id,
+  EntityType type,
+  const char * node_namespace,
+  const char * node_name);
+
+///=============================================================================
+/// Key expression of the remote tokens a local entity needs for its own events: subscriptions for
+/// a publisher, publishers for a subscription, services for a client. Empty when none are needed.
+std::string interest_keyexpr(std::size_t domain_id, const Entity & local_entity);
 
 ///=============================================================================
 /// Replace "/" instances with "%".

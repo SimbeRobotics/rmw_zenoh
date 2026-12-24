@@ -51,7 +51,10 @@ rmw_get_publishers_info_by_topic(
   if (RMW_RET_OK != rmw_topic_endpoint_info_array_check_zero(publishers_info)) {
     return RMW_RET_INVALID_ARGUMENT;
   }
-  return context_impl->graph_cache()->get_entities_info_by_topic(
+  return context_impl->graph_query(
+    {rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
+        context_impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Publisher,
+        topic_name == nullptr ? "" : topic_name)})->get_entities_info_by_topic(
     rmw_zenoh_cpp::liveliness::EntityType::Publisher,
     allocator,
     topic_name,
@@ -85,7 +88,10 @@ rmw_get_subscriptions_info_by_topic(
   if (RMW_RET_OK != rmw_topic_endpoint_info_array_check_zero(subscriptions_info)) {
     return RMW_RET_INVALID_ARGUMENT;
   }
-  return context_impl->graph_cache()->get_entities_info_by_topic(
+  return context_impl->graph_query(
+    {rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
+        context_impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Subscription,
+        topic_name == nullptr ? "" : topic_name)})->get_entities_info_by_topic(
     rmw_zenoh_cpp::liveliness::EntityType::Subscription,
     allocator,
     topic_name,
