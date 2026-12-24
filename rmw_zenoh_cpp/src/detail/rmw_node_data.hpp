@@ -36,6 +36,8 @@
 
 namespace rmw_zenoh_cpp
 {
+class LocalGraph;
+
 ///=============================================================================
 // The NodeData can only be created via rmw_context_impl_s::create_node_data().
 class NodeData final
@@ -49,7 +51,8 @@ public:
     std::size_t domain_id,
     const std::string & namespace_,
     const std::string & node_name,
-    const std::string & enclave);
+    const std::string & enclave,
+    std::shared_ptr<LocalGraph> local_graph = nullptr);
 
   // Get the id of this node.
   std::size_t id() const;
@@ -142,6 +145,8 @@ private:
   std::size_t id_;
   // The Entity generated for the node.
   std::shared_ptr<liveliness::Entity> entity_;
+  // Set with RMW_ZENOH_GRAPH=local.
+  std::shared_ptr<LocalGraph> local_graph_;
   // Liveliness token for the node.
   std::optional<zenoh::LivelinessToken> token_;
   // Shutdown flag.

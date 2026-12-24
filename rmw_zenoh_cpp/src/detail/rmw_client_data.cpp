@@ -34,6 +34,7 @@
 #include "attachment_helpers.hpp"
 #include "cdr.hpp"
 #include "liveliness_utils.hpp"
+#include "local_graph.hpp"
 #include "logging_macros.hpp"
 #include "qos.hpp"
 #include "rmw_context_impl_s.hpp"
@@ -164,6 +165,10 @@ std::shared_ptr<ClientData> ClientData::make(
       response_type_support
     });
 
+  client_data->local_graph_ = static_cast<rmw_context_impl_s *>(node->context->impl)->local_graph();
+  if (client_data->local_graph_ != nullptr) {
+    client_data->local_graph_->track(*client_data->entity_);
+  }
   return client_data;
 }
 
@@ -523,6 +528,9 @@ rmw_ret_t ClientData::shutdown()
   // Unregister this node from the ROS graph.
   if (initialized_) {
     zenoh::ZResult result;
+    if (local_graph_ != nullptr) {
+      local_graph_->untrack(*entity_);
+    }
     std::move(token_).value().undeclare(&result);
     if (result != Z_OK) {
       RMW_ZENOH_LOG_ERROR_NAMED(

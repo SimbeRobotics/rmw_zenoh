@@ -37,6 +37,7 @@
 #include "identifier.hpp"
 #include "rmw_context_impl_s.hpp"
 #include "message_type_support.hpp"
+#include "local_graph.hpp"
 #include "logging_macros.hpp"
 #include "qos.hpp"
 #include "zenoh_utils.hpp"
@@ -241,6 +242,10 @@ std::shared_ptr<PublisherData> PublisherData::make(
     }
   }
 
+  pub_data->local_graph_ = static_cast<rmw_context_impl_s *>(node->context->impl)->local_graph();
+  if (pub_data->local_graph_ != nullptr) {
+    pub_data->local_graph_->track(*pub_data->entity_);
+  }
   return pub_data;
 }
 
@@ -1019,6 +1024,9 @@ rmw_ret_t PublisherData::shutdown()
     }
   }
 
+  if (local_graph_ != nullptr) {
+    local_graph_->untrack(*entity_);
+  }
   std::move(token_).value().undeclare(&result);
   if (result != Z_OK) {
     RMW_ZENOH_LOG_ERROR_NAMED(

@@ -40,6 +40,8 @@
 
 namespace rmw_zenoh_cpp
 {
+class LocalGraph;
+
 
 ///=============================================================================
 class ClientData final : public std::enable_shared_from_this<ClientData>
@@ -122,6 +124,8 @@ private:
   const rmw_client_t * rmw_client_;
   // The Entity generated for the service.
   std::shared_ptr<liveliness::Entity> entity_;
+  // Set with RMW_ZENOH_GRAPH=local.
+  std::shared_ptr<LocalGraph> local_graph_;
   // A shared session.
   std::shared_ptr<zenoh::Session> sess_;
   // Zenoh querier

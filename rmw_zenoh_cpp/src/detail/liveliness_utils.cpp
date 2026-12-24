@@ -837,6 +837,57 @@ bool Entity::operator==(const Entity & other) const
 }
 
 ///=============================================================================
+std::string graph_query_keyexpr(
+  std::size_t domain_id,
+  EntityType type,
+  const std::string & topic_name,
+  const std::string & node_namespace,
+  const std::string & node_name)
+{
+  std::string key = std::string(ADMIN_SPACE) + "/" + std::to_string(domain_id) + "/*/*/*/" +
+    entity_to_str.at(type) + "/*/" +
+    (node_namespace.empty() ? std::string("*") : mangle_name(node_namespace)) + "/" +
+    (node_name.empty() ? std::string("*") : mangle_name(node_name));
+  if (type == EntityType::Node) {
+    return key;
+  }
+  return key + "/" + (topic_name.empty() ? std::string("**") : mangle_name(topic_name) + "/**");
+}
+
+///=============================================================================
+std::vector<std::string> node_query_keyexprs(
+  std::size_t domain_id,
+  EntityType type,
+  const char * node_namespace,
+  const char * node_name)
+{
+  const std::string ns = node_namespace == nullptr ? "" : node_namespace;
+  const std::string name = node_name == nullptr ? "" : node_name;
+  return {
+    graph_query_keyexpr(domain_id, type, "", ns, name),
+    graph_query_keyexpr(domain_id, EntityType::Node, "", ns, name)};
+}
+
+///=============================================================================
+std::string interest_keyexpr(std::size_t domain_id, const Entity & local_entity)
+{
+  if (!local_entity.topic_info().has_value()) {
+    return "";
+  }
+  const std::string & name = local_entity.topic_info()->name_;
+  switch (local_entity.type()) {
+    case EntityType::Publisher:
+      return graph_query_keyexpr(domain_id, EntityType::Subscription, name);
+    case EntityType::Subscription:
+      return graph_query_keyexpr(domain_id, EntityType::Publisher, name);
+    case EntityType::Client:
+      return graph_query_keyexpr(domain_id, EntityType::Service, name);
+    default:
+      return "";
+  }
+}
+
+///=============================================================================
 std::string mangle_name(const std::string & input)
 {
   std::string output = "";
