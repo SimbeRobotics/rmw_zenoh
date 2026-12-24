@@ -2390,7 +2390,10 @@ rmw_get_node_names(
   rcutils_allocator_t * allocator = &node->context->options.allocator;
   RMW_CHECK_ARGUMENT_FOR_NULL(allocator, RMW_RET_INVALID_ARGUMENT);
 
-  return node->context->impl->graph_cache()->get_node_names(
+  return node->context->impl->graph_query(
+    {rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
+        node->context->impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Node)})->
+         get_node_names(
     node_names, node_namespaces, nullptr, allocator);
 }
 
@@ -2418,7 +2421,10 @@ rmw_get_node_names_with_enclaves(
   rcutils_allocator_t * allocator = &node->context->options.allocator;
   RMW_CHECK_ARGUMENT_FOR_NULL(allocator, RMW_RET_INVALID_ARGUMENT);
 
-  return node->context->impl->graph_cache()->get_node_names(
+  return node->context->impl->graph_query(
+    {rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
+        node->context->impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Node)})->
+         get_node_names(
     node_names, node_namespaces, enclaves, allocator);
 }
 
@@ -2449,7 +2455,10 @@ rmw_count_publishers(
   }
   RMW_CHECK_ARGUMENT_FOR_NULL(count, RMW_RET_INVALID_ARGUMENT);
 
-  return node->context->impl->graph_cache()->count_publishers(topic_name, count);
+  return node->context->impl->graph_query(
+    {rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
+        node->context->impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Publisher, topic_name)})->
+         count_publishers(topic_name, count);
 }
 
 //==============================================================================
@@ -2479,7 +2488,10 @@ rmw_count_subscribers(
   }
   RMW_CHECK_ARGUMENT_FOR_NULL(count, RMW_RET_INVALID_ARGUMENT);
 
-  return node->context->impl->graph_cache()->count_subscriptions(topic_name, count);
+  return node->context->impl->graph_query(
+    {rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
+        node->context->impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Subscription, topic_name)})->
+         count_subscriptions(topic_name, count);
 }
 
 //==============================================================================
@@ -2509,7 +2521,10 @@ rmw_count_clients(
   }
   RMW_CHECK_ARGUMENT_FOR_NULL(count, RMW_RET_INVALID_ARGUMENT);
 
-  return node->context->impl->graph_cache()->count_clients(service_name, count);
+  return node->context->impl->graph_query(
+    {rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
+        node->context->impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Client, service_name)})->
+         count_clients(service_name, count);
 }
 
 //==============================================================================
@@ -2539,7 +2554,10 @@ rmw_count_services(
   }
   RMW_CHECK_ARGUMENT_FOR_NULL(count, RMW_RET_INVALID_ARGUMENT);
 
-  return node->context->impl->graph_cache()->count_services(service_name, count);
+  return node->context->impl->graph_query(
+    {rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
+        node->context->impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Service, service_name)})->
+         count_services(service_name, count);
 }
 
 //==============================================================================

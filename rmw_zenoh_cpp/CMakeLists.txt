@@ -34,6 +34,7 @@ add_library(rmw_zenoh_cpp SHARED
   src/detail/event.cpp
   src/detail/identifier.cpp
   src/detail/graph_cache.cpp
+  src/detail/local_graph.cpp
   src/detail/guard_condition.cpp
   src/detail/liveliness_utils.cpp
   src/detail/logging.cpp

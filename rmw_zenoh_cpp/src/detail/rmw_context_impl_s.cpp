@@ -33,6 +33,7 @@
 #include "buffer_backend_loader.hpp"
 #include "graph_cache.hpp"
 #include "guard_condition.hpp"
+#include "local_graph.hpp"
 #include "identifier.hpp"
 #include "logging_macros.hpp"
 #include "rmw_node_data.hpp"
@@ -88,10 +89,19 @@ public:
       return ret;
     }
 
-    zenoh::ZResult result;
+    zenoh::ZResult result = Z_OK;
+    if (local_graph_ != nullptr) {
+      local_graph_->shutdown();
+    }
+    if (graph_session_ != nullptr && graph_session_ != session_) {
+      graph_session_->close();
+    }
+    graph_session_.reset();
     // no synchronization is needed here since undeclare will block
     // until inflight callbacks are finished
-    std::move(graph_subscriber_).value().undeclare(&result);
+    if (graph_subscriber_.has_value()) {
+      std::move(graph_subscriber_).value().undeclare(&result);
+    }
     if (result != Z_OK) {
       RMW_ZENOH_LOG_ERROR_NAMED(
         "rmw_zenoh_cpp",
@@ -158,6 +168,24 @@ public:
     return graph_cache_;
   }
 
+  std::shared_ptr<rmw_zenoh_cpp::LocalGraph> local_graph()
+  {
+    return local_graph_;
+  }
+
+  std::shared_ptr<rmw_zenoh_cpp::GraphCache> graph_query(const std::vector<std::string> & keyexprs)
+  {
+    if (local_graph_ == nullptr) {
+      return graph_cache_;
+    }
+    return local_graph_->query(keyexprs);
+  }
+
+  std::size_t domain_id() const
+  {
+    return domain_id_;
+  }
+
   std::shared_ptr<rmw_zenoh_cpp::BufferPool> serialization_buffer_pool()
   {
     return serialization_buffer_pool_;
@@ -194,7 +222,8 @@ public:
       domain_id_,
       ns,
       node_name,
-      enclave_);
+      enclave_,
+      local_graph_);
     if (node_data == nullptr) {
       // Error already handled.
       return false;
@@ -445,6 +474,10 @@ private:
       } while(connection_attempts < configured_connection_attempts.value());
     }
 
+    if (local_graph_mode_) {
+      graph_session_ = open_graph_session();
+    }
+
     // Initialize the graph cache.
     graph_cache_ =
       std::make_shared<rmw_zenoh_cpp::GraphCache>(this->session_->get_zid());
@@ -467,30 +500,32 @@ private:
 
     // Intuitively use a FIFO channel rather than building it up with a closure and a
     // handler to FIFO channel
-    zenoh::Session::GetOptions options = zenoh::Session::GetOptions::create_default();
-    options.target = zenoh::QueryTarget::Z_QUERY_TARGET_ALL;
-    options.payload = "";
+    if (!local_graph_mode_) {
+      zenoh::Session::GetOptions options = zenoh::Session::GetOptions::create_default();
+      options.target = zenoh::QueryTarget::Z_QUERY_TARGET_ALL;
+      options.payload = "";
 
-    auto replies = session_->liveliness_get(
-      liveliness_keyexpr_,
-      zenoh::channels::FifoChannel(SIZE_MAX - 1),
-      zenoh::Session::LivelinessGetOptions::create_default(),
-      &result);
+      auto replies = session_->liveliness_get(
+        liveliness_keyexpr_,
+        zenoh::channels::FifoChannel(SIZE_MAX - 1),
+        zenoh::Session::LivelinessGetOptions::create_default(),
+        &result);
 
-    if (result != Z_OK) {
-      throw std::runtime_error("Error getting liveliness. ");
-    }
+      if (result != Z_OK) {
+        throw std::runtime_error("Error getting liveliness. ");
+      }
 
-    for (auto res = replies.recv(); std::holds_alternative<zenoh::Reply>(res);
-      res = replies.recv())
-    {
-      const zenoh::Reply & reply = std::get<zenoh::Reply>(res);
-      if (reply.is_ok()) {
-        const auto & sample = reply.get_ok();
-        graph_cache_->parse_put(std::string(sample.get_keyexpr().as_string_view()), true);
-      } else {
-        RMW_ZENOH_LOG_DEBUG_NAMED(
-          "rmw_zenoh_cpp", "[rmw_context_impl_s] z_call received an invalid reply.\n");
+      for (auto res = replies.recv(); std::holds_alternative<zenoh::Reply>(res);
+        res = replies.recv())
+      {
+        const zenoh::Reply & reply = std::get<zenoh::Reply>(res);
+        if (reply.is_ok()) {
+          const auto & sample = reply.get_ok();
+          graph_cache_->parse_put(std::string(sample.get_keyexpr().as_string_view()), true);
+        } else {
+          RMW_ZENOH_LOG_DEBUG_NAMED(
+            "rmw_zenoh_cpp", "[rmw_context_impl_s] z_call received an invalid reply.\n");
+        }
       }
     }
 
@@ -520,8 +555,54 @@ private:
     rmw_zenoh_cpp::initialize_buffer_backends(*buffer_backend_context_);
   }
 
+  // A client-mode session to the router for graph queries and interest subscribers. In peer mode,
+  // zenoh's one-shot liveliness queries routed through the router can finish before the tokens it
+  // relays from other peers arrive, so answers come back incomplete; a client asks the router alone.
+  std::shared_ptr<zenoh::Session> open_graph_session()
+  {
+    zenoh::ZResult result;
+    std::optional<zenoh::Config> config = rmw_zenoh_cpp::get_z_config(
+      rmw_zenoh_cpp::ConfigurableEntity::Session);
+    if (!config.has_value()) {
+      return session_;
+    }
+    std::string mode = config.value().get("mode", &result);
+    if (result == Z_OK && mode.find("client") != std::string::npos) {
+      return session_;
+    }
+    config.value().insert_json5("mode", "\"client\"", &result);
+    config.value().insert_json5("listen/endpoints", "[]", &result);
+    config.value().insert_json5("scouting/multicast/enabled", "false", &result);
+    config.value().insert_json5("transport/shared_memory/enabled", "false", &result);
+    config.value().insert_json5("connect/timeout_ms", "2000", &result);
+    config.value().insert_json5("connect/exit_on_failure", "false", &result);
+    auto graph_session = std::make_shared<zenoh::Session>(
+      std::move(config.value()),
+      zenoh::Session::SessionOptions::create_default(),
+      &result);
+    if (result != Z_OK) {
+      RMW_ZENOH_LOG_WARN_NAMED(
+        "rmw_zenoh_cpp",
+        "Unable to open the client graph session; graph queries use the main session.");
+      return session_;
+    }
+    return graph_session;
+  }
+
   void init()
   {
+    if (local_graph_mode_) {
+      std::weak_ptr<Data> weak_data = shared_from_this();
+      local_graph_ = std::make_shared<rmw_zenoh_cpp::LocalGraph>(
+        session_, graph_session_ ? graph_session_ : session_, graph_cache_, domain_id_,
+        [weak_data]() {
+          auto data = weak_data.lock();
+          if (data != nullptr && data->graph_guard_condition_ != nullptr) {
+            static_cast<void>(rmw_trigger_guard_condition(data->graph_guard_condition_.get()));
+          }
+        });
+      return;
+    }
     // Setup the liveliness subscriber to receives updates from the ROS graph
     // and update the graph cache.
     zenoh::Session::LivelinessSubscriberOptions sub_options =
@@ -580,6 +661,10 @@ private:
   // liveliness_declare_subscriber() throws an exception if it fails,
   // so this should all be safe to do.
   std::optional<zenoh::Subscriber<void>> graph_subscriber_;
+  // RMW_ZENOH_GRAPH=local: keep only this process's entities and their matches, query the rest.
+  bool local_graph_mode_{rmw_zenoh_cpp::local_graph_mode_enabled()};
+  std::shared_ptr<rmw_zenoh_cpp::LocalGraph> local_graph_;
+  std::shared_ptr<zenoh::Session> graph_session_;
   // Equivalent to rmw_dds_common::Context's guard condition.
   // Guard condition that should be triggered when the graph changes.
   std::unique_ptr<rmw_guard_condition_t> graph_guard_condition_;
@@ -663,6 +748,25 @@ bool rmw_context_impl_s::session_is_valid() const
 std::shared_ptr<rmw_zenoh_cpp::GraphCache> rmw_context_impl_s::graph_cache()
 {
   return data_->graph_cache();
+}
+
+///=============================================================================
+std::shared_ptr<rmw_zenoh_cpp::LocalGraph> rmw_context_impl_s::local_graph()
+{
+  return data_->local_graph();
+}
+
+///=============================================================================
+std::shared_ptr<rmw_zenoh_cpp::GraphCache> rmw_context_impl_s::graph_query(
+  const std::vector<std::string> & keyexprs)
+{
+  return data_->graph_query(keyexprs);
+}
+
+///=============================================================================
+std::size_t rmw_context_impl_s::domain_id() const
+{
+  return data_->domain_id();
 }
 
 ///=============================================================================

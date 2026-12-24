@@ -43,6 +43,8 @@
 
 namespace rmw_zenoh_cpp
 {
+class LocalGraph;
+
 ///=============================================================================
 class PublisherData final
 {
@@ -153,6 +155,8 @@ private:
   const rmw_node_t * rmw_node_;
   // The Entity generated for the publisher.
   std::shared_ptr<liveliness::Entity> entity_;
+  // Set with RMW_ZENOH_GRAPH=local.
+  std::shared_ptr<LocalGraph> local_graph_;
   // A shared session.
   std::shared_ptr<zenoh::Session> sess_;
   // Non-owning cache of the base publisher, which is stored in endpoints_

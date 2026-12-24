@@ -48,7 +48,12 @@ rmw_get_topic_names_and_types(
   }
   rmw_context_impl_t * context_impl = static_cast<rmw_context_impl_t *>(node->context->impl);
   RMW_CHECK_ARGUMENT_FOR_NULL(context_impl, RMW_RET_INVALID_ARGUMENT);
-  return context_impl->graph_cache()->get_topic_names_and_types(
+  return context_impl->graph_query(
+    {rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
+        context_impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Publisher),
+      rmw_zenoh_cpp::liveliness::graph_query_keyexpr(
+        context_impl->domain_id(), rmw_zenoh_cpp::liveliness::EntityType::Subscription)})->
+         get_topic_names_and_types(
     allocator, no_demangle, topic_names_and_types);
 }
 }  // extern "C"

@@ -48,6 +48,8 @@
 
 namespace rmw_zenoh_cpp
 {
+class LocalGraph;
+
 ///=============================================================================
 class SubscriptionData final : public std::enable_shared_from_this<SubscriptionData>
 {
@@ -194,6 +196,8 @@ private:
   std::shared_ptr<GraphCache> graph_cache_;
   // The Entity generated for the subscription.
   std::shared_ptr<liveliness::Entity> entity_;
+  // Set with RMW_ZENOH_GRAPH=local.
+  std::shared_ptr<LocalGraph> local_graph_;
   // A shared session.
   std::shared_ptr<zenoh::Session> sess_;
   // An owned AdvancedSubscriber for non-Buffer-aware subscriptions.
